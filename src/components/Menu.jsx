@@ -1,235 +1,241 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
+import { getPostres } from '../services/postreService';
 import Carrito from './Carrito';
 
-function Menu({ token, rol, onLogout }) {
-  const [productos, setProductos] = useState([]);
-  const [nombre, setNombre] = useState('');
-  const [precio, setPrecio] = useState('');
-  const [mensaje, setMensaje] = useState('');
-  const [categorias, setCategorias] = useState([]);
-  const [idCategorias, setIdCategorias] = useState('');
-  
-  // 🛒 NUEVO ESTADO: La memoria de nuestro carrito
+
+export default function Menu({ onLogout, usuario }) {
+  // Estados para datos y ciclo de vida HTTP
+  const [postres, setPostres] = useState([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Estados de interfaz y filtrado existentes
+  const [categoriaSeleccionada, setCategoriaSeleccionada] = useState('Todos');
+  const [busqueda, setBusqueda] = useState('');
   const [carrito, setCarrito] = useState([]);
+  const [carritoAbierto, setCarritoAbierto] = useState(false);
 
-  const cargarProductos = async () => {
+  // 1. Obtención asíncrona desacoplada
+  const cargarCatalogo = async () => {
     try {
-      const response = await fetch('https://localhost:7061/api/Postres');
-      if (response.ok) {
-        const data = await response.json();
-        setProductos(data);
-      }
-    } catch (error) {
-      console.error("Error al cargar productos:", error);
-    }
-  };
-
-  //Lógica para agregar una categoría a la Base de datos
-  const cargarCategorias = async () => {
-    try{
-      const response = await fetch('https://localhost:7061/api/categorias');
-      if(response.ok){
-        const data = await response.json();
-        setCategorias(data);
-      }
-    }catch(error){
-      console.error("Error al cargar las categorias:", error);
+      setCargando(true);
+      setError(null);
+      const data = await getPostres();
+      setPostres(Array.isArray(data) ? data : []);
+    } catch (err) {
+      const mensaje =
+        err.response?.data?.Message ||
+        err.response?.data?.detalle ||
+        'No se pudo conectar con el catálogo de pastelería.';
+      setError(mensaje);
+    } finally {
+      setCargando(false);
     }
   };
 
   useEffect(() => {
-    cargarProductos();
-    cargarCategorias();
+    cargarCatalogo();
   }, []);
 
-  const handleCrearProducto = async (e) => {
-    e.preventDefault();
-    setMensaje('');
-    if (!nombre || !precio ||!idCategorias) return setMensaje('⚠️ Llena todos los campos.');
-
-    try {
-      const response = await fetch('https://localhost:7061/api/Postres', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}` 
-        },
-        body: JSON.stringify({
-          postre:nombre,
-          precioActual: parseFloat(precio),
-          idCategoria: parseInt(idCategorias)
-        })
-      });
-
-      if (response.ok) {
-        setMensaje('✅ ¡Postre creado!');
-        setNombre('');
-        setPrecio('');
-        setIdCategorias('');
-        cargarProductos();
-      } else {
-        setMensaje('❌ Error al crear.');
-      }
-    } catch (error) {
-      setMensaje('❌ Error de conexión.');
-    }
-  };
-
-  
-
-  // 🛒 LÓGICA DEL CARRITO: Agregar un producto
+  // 2. Lógica del Carrito
   const agregarAlCarrito = (producto) => {
-    // 1. Buscamos si el postre ya está en el carrito
-    const itemExistente = carrito.find(item => item.id === producto.id);
-    
-    if (itemExistente) {
-      // Si ya existe, solo le sumamos 1 a la cantidad
-      const nuevoCarrito = carrito.map(item => 
-        item.id === producto.id ? { ...item, cantidad: item.cantidad + 1 } : item
-      );
-      setCarrito(nuevoCarrito);
-    } else {
-      // Si no existe, lo metemos por primera vez con cantidad = 1
-      setCarrito([...carrito, { ...producto, cantidad: 1 }]);
-    }
-  };
-
-  // 🛒 LÓGICA DEL CARRITO: Quitar un producto
-  const quitarDelCarrito = (id) => {
-    // Filtramos el carrito dejando solo los que NO tengan este id
-    setCarrito(carrito.filter(item => item.id !== id));
-  };
-
-  // 🛒 LÓGICA DEL CARRITO: Calcular el Total (Matemáticas automáticas)
-  const totalCarrito = carrito.reduce((total, item) => total + (item.precioActual * item.cantidad), 0);
-
-  // 🛒 LÓGICA DEL CARRITO: Enviar a la Base de Datos (Pagar)
-  const pagarCarrito = async () => {
-    if (carrito.length === 0) {
-      alert('Tu carrito está vacío.');
-      return;
-    }
-
-    // 1. Transformamos nuestro carrito de React al formato DTO que C# espera
-    // OJO: Asegúrate de que tu postre tenga la propiedad 'id' o 'idPostre' según tu backend.
-    const ticketDto = carrito.map(item => ({
-      idPostre: item.IdPostre || item.id, // Enviamos el ID correcto
-      cantidad: item.cantidad
-    }));
-
-    try {
-      const response = await fetch('https://localhost:7061/api/ventas/pagar', { // 🚨 Revisa tu puerto
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}` // Entregamos nuestro Gafete VIP
-        },
-        body: JSON.stringify(ticketDto)
-      });
-
-      if (response.ok) {
-        const resultado = await response.json();
-        // 2. Si todo sale bien, vaciamos el carrito y mostramos el éxito
-        setCarrito([]); 
-        alert(`✅ ¡Compra exitosa! Total cobrado: $${resultado.totalCobrado}. Tu número de ticket es: ${resultado.idTicket}`);
-      } else {
-        const errorText = await response.text();
-        alert(`❌ Error al procesar el pago: ${errorText}`);
+    setCarrito((prevCarrito) => {
+      const itemExistente = prevCarrito.find((item) => (item.id || item.idPostre) === (producto.id || producto.idPostre));
+      if (itemExistente) {
+        return prevCarrito.map((item) =>
+          (item.id || item.idPostre) === (producto.id || producto.idPostre)
+            ? { ...item, cantidad: item.cantidad + 1 }
+            : item
+        );
       }
-    } catch (error) {
-      console.error("Error en la transacción:", error);
-      alert('❌ Error de conexión con el servidor.');
-    }
+      return [...prevCarrito, { ...producto, cantidad: 1 }];
+    });
   };
+
+  // 3. Filtrado reactivo en memoria sobre la data de la API
+  const postresFiltrados = postres.filter((postre) => {
+  // 1. Coincidencia por categoría
+  const categoriaProducto =
+    postre.categoriaNombre ||
+    postre.categoria?.nombre ||
+    postre.categoria ||
+    '';
+
+  const coincideCategoria =
+    categoriaSeleccionada === 'Todos' ||
+    categoriaProducto.toLowerCase() === categoriaSeleccionada.toLowerCase();
+
+  // 2. Coincidencia por término de búsqueda
+  const nombreProducto = postre.nombre || postre.Nombre || '';
+  const coincideBusqueda = nombreProducto
+    .toLowerCase()
+    .includes(busqueda.toLowerCase());
+
+  return coincideCategoria && coincideBusqueda;
+});
+
+  const totalItemsCarrito = carrito.reduce((total, item) => total + item.cantidad, 0);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-900 via-amber-800 to-black p-8 font-sans">
-      
-      {/* Barra superior */}
-      <div className="flex justify-between items-center mb-8 bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/20 shadow-lg">
-        <h1 className="text-3xl font-bold text-white tracking-wider">🍰 DeliciasAny</h1>
-        <button onClick={onLogout} className="px-6 py-2 bg-red-900/80 hover:bg-red-800 text-white rounded-xl border border-red-500/30 transition shadow-md">
-          Cerrar Sesión
-        </button>
-      </div>
+    <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+      {/* Navbar Superior */}
+      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <span className="text-2xl font-black bg-gradient-to-r from-amber-600 to-rose-600 bg-clip-text text-transparent">
+              Delicias de Ani
+            </span>
+          </div>
 
-      {/* Cambiamos a 4 columnas: 1 Formulario, 2 Menú, 1 Carrito */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        
-        {rol === 'Admin' && (
-          <div className="lg:col-span-1 h-fit bg-white/10 backdrop-blur-md p-6 rounded-3xl border border-white/20 shadow-xl">
-          <h2 className="text-lg font-bold text-yellow-400 mb-4 border-b border-white/20 pb-2">✨ Nuevo Postre</h2>
-          <form onSubmit={handleCrearProducto} className="space-y-4">
-            <div>
-              <label className="block text-xs text-gray-300 mb-1">Nombre</label>
-              <input type="text" value={nombre} onChange={(e) => setNombre(e.target.value)} className="w-full px-3 py-2 bg-black/30 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-yellow-400" />
-            </div>
-            <div>
-              <label className="block text-xs text-gray-300 mb-1">Precio ($)</label>
-              <input type="number" step="0.01" value={precio} onChange={(e) => setPrecio(e.target.value)} className="w-full px-3 py-2 bg-black/30 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-yellow-400" />
-            </div>
-            
-            <div>
-              <label className="block text-xs text-gray-300 mb-1">Categoría</label>
-              <select 
-                value={categorias.idCategoria} 
-                onChange={(e) => setIdCategorias(e.target.value)}
-                className="w-full px-3 py-2 bg-black/30 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-yellow-400 appearance-none"
-              >
-                <option value="">Selecciona una categoría...</option>
-                {categorias.map((cat) => (
-                  <option key={cat.idCategoria} value={cat.idCategoria} className="bg-amber-900 text-white">
-                    {cat.nombreCategoria}
-                  </option>
-                ))}
-              </select>
-            </div>
+          {/* Barra de Búsqueda */}
+          <div className="flex-1 max-w-md hidden sm:block">
+            <input
+              type="text"
+              placeholder="Buscar pasteles, tartas..."
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              className="w-full pl-4 pr-4 py-1.5 text-sm bg-slate-100 border border-transparent rounded-full focus:bg-white focus:border-amber-500 focus:outline-none transition"
+            />
+          </div>
 
-            <button type="submit" className="w-full py-2 mt-2 rounded-xl font-bold text-black bg-yellow-400 hover:bg-yellow-300 transition text-sm">
-              Agregar a BD
+          <div className="flex items-center gap-4">
+            {usuario && (
+              <span className="text-sm font-medium text-slate-600 hidden md:inline">
+                Hola, {usuario.nombre || usuario.correo}
+              </span>
+            )}
+
+            {/* Botón Carrito */}
+            <button
+              onClick={() => setCarritoAbierto(true)}
+              className="relative p-2 text-slate-700 hover:text-amber-600 transition"
+              aria-label="Ver Carrito"
+            >
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+              </svg>
+              {totalItemsCarrito > 0 && (
+                <span className="absolute top-0 right-0 inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-white transform translate-x-1/4 -translate-y-1/4 bg-amber-600 rounded-full">
+                  {totalItemsCarrito}
+                </span>
+              )}
             </button>
-            {mensaje && <p className="mt-2 text-center text-xs text-white">{mensaje}</p>}
-          </form>
-        </div>
-        )}
-        {/* COLUMNA 1: Formulario para crear postres */}
-        
 
-        {/* COLUMNAS 2 y 3: El Menú */}
-        <div className={rol === 'Admin' ? "lg:col-span-2" : "lg:col-span-3"}>
-          <h2 className="text-2xl font-bold text-white mb-4">Nuestro Menú</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {productos.map((producto) => (
-              <div key={producto.idPostre} className="bg-white/5 backdrop-blur-sm p-5 rounded-2xl border border-white/10 hover:border-yellow-400/50 transition-all flex flex-col justify-between">
-                <div>
-                  <h3 className="text-lg font-bold text-white">{producto.postre}</h3>
-                  <span className="text-xl font-bold text-yellow-400 block my-2">${producto.precioActual}</span>
-                </div>
-                {/* 🛒 Botón para agregar al carrito */}
-                <button 
-                  onClick={() => agregarAlCarrito(producto)}
-                  className="w-full mt-2 py-2 border border-yellow-400 text-yellow-400 font-bold rounded-lg hover:bg-yellow-400 hover:text-black transition"
-                >
-                  + Agregar
-                </button>
+            {onLogout && (
+              <button
+                onClick={onLogout}
+                className="text-sm font-medium text-slate-500 hover:text-rose-600 transition"
+              >
+                Cerrar Sesión
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Contenido Principal */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Filtros por Categoría */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-6 scrollbar-none">
+          {['Todos', 'Pasteles', 'Tartas', 'Galletas', 'Individuales'].map((cat) => (
+            <button
+              key={cat}
+              onClick={() => setCategoriaSeleccionada(cat)}
+              className={`px-4 py-1.5 rounded-full text-sm font-medium transition whitespace-nowrap ${
+                categoriaSeleccionada === cat
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        {/* 1. Estado de Carga (Skeleton con Tailwind) */}
+        {cargando && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+              <div key={n} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm animate-pulse flex flex-col justify-between h-80">
+                <div className="w-full h-44 bg-slate-200 rounded-xl mb-3"></div>
+                <div className="h-4 bg-slate-200 rounded w-3/4 mb-2"></div>
+                <div className="h-3 bg-slate-200 rounded w-1/2 mb-4"></div>
+                <div className="h-9 bg-slate-200 rounded-lg"></div>
               </div>
             ))}
           </div>
-        </div>
+        )}
 
-        {/* COLUMNA 4: El Carrito de Compras (¡AHORA ES UN COMPONENTE LIMPIO!) */}
-        <div className="lg:col-span-1">
-          <Carrito 
-            carrito={carrito} 
-            quitarDelCarrito={quitarDelCarrito} 
-            totalCarrito={totalCarrito} 
-            pagarCarrito={pagarCarrito}
-          />
-        </div>
+        {/* 2. Estado de Error Controlado */}
+        {error && !cargando && (
+          <div className="max-w-md mx-auto my-12 p-6 bg-white border border-rose-200 rounded-2xl shadow-sm text-center">
+            <div className="w-12 h-12 mx-auto mb-3 text-rose-500 bg-rose-50 rounded-full flex items-center justify-center">
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            </div>
+            <h3 className="text-base font-bold text-slate-800 mb-1">Error de Comunicación</h3>
+            <p className="text-sm text-slate-500 mb-4">{error}</p>
+            <button
+              onClick={cargarCatalogo}
+              className="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg transition"
+            >
+              Reintentar Conexión
+            </button>
+          </div>
+        )}
 
+        {/* 3. Catálogo Renderizado */}
+        {!cargando && !error && (
+          <>
+            {postresFiltrados.map((item) => {
+  const id = item.id || item.idPostre;
+  const nombre = item.nombre || item.postre || 'Sin nombre';
+  const precio = item.precio ?? item.precioActual ?? 0;
+
+  return (
+    <div
+      key={id}
+      className="bg-white border border-slate-100 rounded-2xl p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between group"
+    >
+      <div>
+        <div className="w-full h-44 bg-amber-50 rounded-xl mb-3 overflow-hidden flex items-center justify-center">
+          <span className="text-4xl select-none">🧁</span>
+        </div>
+        <h3 className="font-bold text-slate-800 text-base mb-1 group-hover:text-amber-600 transition">
+          {nombre}
+        </h3>
+        <p className="text-xs text-slate-500 line-clamp-2 mb-3">
+          Elaborado artesanalmente con la receta tradicional.
+        </p>
+      </div>
+
+      <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+        <span className="text-lg font-black text-slate-800">
+          ${Number(precio).toFixed(2)}
+        </span>
+        <button
+          onClick={() => agregarAlCarrito({ id, nombre, precio })}
+          className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-medium text-xs rounded-lg transition shadow-sm"
+        >
+          Agregar
+        </button>
       </div>
     </div>
   );
-}
+})}  
+          </>
+        )}
+      </main>
 
-export default Menu;
+      {/* Modal del Carrito */}
+      {carritoAbierto && (
+        <Carrito
+          carrito={carrito}
+          setCarrito={setCarrito}
+          onClose={() => setCarritoAbierto(false)}
+        />
+      )}
+    </div>
+  );
+};
