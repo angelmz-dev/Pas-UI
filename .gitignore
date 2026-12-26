@@ -32,3 +32,5 @@ secrets.json
 .env.local
 .env.development 
 .env.production
+.env.local
+.env.*.local

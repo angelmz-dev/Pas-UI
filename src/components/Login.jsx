@@ -1,199 +1,144 @@
-// src/components/Login.jsx
 import { useState } from 'react';
+import { loginUsuario, registrarUsuario } from '../services/authService';
 
-function Login({ onLogin, setToken }) {
+function Login({ onLogin }) {
   const [correo, setCorreo] = useState('');
   const [contrasena, setContrasena] = useState('');
-  const [mensaje, setMensaje] = useState('');
+  const [mensaje, setMensaje] = useState({ texto: '', esError: false });
+  const [cargando, setCargando] = useState(false);
 
   const handleRegistro = async (e) => {
     e.preventDefault();
     if (!correo || !contrasena) {
-      return setMensaje("⚠️ Por favor, llena todos los campos.");
+      return setMensaje({ texto: '⚠️ Por favor, llena todos los campos.', esError: true });
     }
-    try {
-      const respuesta = await fetch('https://localhost:7061/api/usuarios/registrar', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ correo, contrasena })
-      });
 
-      if (respuesta.ok) {
-        setMensaje("¡Registro exitoso! Ahora inicia sesión.");
-      } else {
-        const errorText = await respuesta.text();
-        setMensaje(errorText);
-      }
+    setCargando(true);
+    setMensaje({ texto: '', esError: false });
+
+    try {
+      const data = await registrarUsuario({ correo, contrasena });
+      setMensaje({
+        texto: data?.mensaje || '¡Registro exitoso! Ahora inicia sesión.',
+        esError: false,
+      });
     } catch (error) {
-      setMensaje("Error de conexión.");
+      setMensaje({
+        texto: error.message || 'Error al registrar el usuario.',
+        esError: true,
+      });
+    } finally {
+      setCargando(false);
     }
   };
 
   const handleLogin = async (e) => {
     e.preventDefault();
     if (!correo || !contrasena) {
-      return setMensaje("⚠️ Ingresa tu correo y contraseña para entrar.");
+      return setMensaje({ texto: '⚠️ Ingresa tu correo y contraseña para entrar.', esError: true });
     }
-    try {
-      const respuesta = await fetch('https://localhost:7061/api/usuarios/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ correo, contrasena })
-      });
 
-      if (respuesta.ok) {
-       const data = await respuesta.json();
-       onLogin(data.token);
+    setCargando(true);
+    setMensaje({ texto: '', esError: false });
+
+    try {
+      const data = await loginUsuario({ correo, contrasena });
+      if (data && data.token) {
+        onLogin({
+          token: data.token,
+          correo: data.correo || correo,
+          rol: data.rol || '',
+          mensaje: data.mensaje || '',
+        });
       } else {
-        setMensaje("Contraseña o correo incorrectos");
+        setMensaje({ texto: data?.mensaje || 'Credenciales inválidas.', esError: true });
       }
     } catch (error) {
-      console.error("Error del Catch", error);
-      setMensaje("Error de conexión.");
+      setMensaje({
+        texto: error.message || 'Error de conexión con el servidor.',
+        esError: true,
+      });
+    } finally {
+      setCargando(false);
     }
   };
+
   return (
-  <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-amber-900 via-amber-800 to-black overflow-hidden">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-amber-900 via-amber-700 to-black overflow-hidden relative px-4">
+      {/* Decoraciones de fondo */}
+      <div className="absolute w-72 h-72 bg-yellow-400/20 rounded-full blur-3xl top-10 left-10 pointer-events-none"></div>
+      <div className="absolute w-72 h-72 bg-orange-400/20 rounded-full blur-3xl bottom-10 right-10 pointer-events-none"></div>
 
-    {/* Decoraciones de fondo */}
-    <div className="absolute w-72 h-72 bg-yellow-400/20 rounded-full blur-3xl top-10 left-10"></div>
-    <div className="absolute w-72 h-72 bg-orange-400/20 rounded-full blur-3xl bottom-10 right-10"></div>
-
-    {/* Tarjeta flotante */}
-    <div className="
-      relative
-      w-full
-      max-w-md
-      p-8
-      rounded-3xl
-      backdrop-blur-lg
-      bg-white/10
-      border border-white/20
-      shadow-2xl
-    ">
-
-      {/* Logo */}
-      <div className="text-center mb-8">
-        <div className="text-5xl mb-3">
-          🍰
+      {/* Tarjeta flotante */}
+      <div className="relative w-full max-w-md p-8 rounded-3xl backdrop-blur-lg bg-white/10 border border-white/20 shadow-2xl">
+        {/* Logo */}
+        <div className="text-center mb-8">
+          <div className="text-5xl mb-3">🍰</div>
+          <h1 className="text-3xl font-bold text-white tracking-wide">Delicias de Any</h1>
+          <p className="text-gray-300 mt-2 text-sm">Bienvenido nuevamente</p>
         </div>
 
-        <h1 className="text-3xl font-bold text-white">
-          DeliciasAny
-        </h1>
+        <form className="space-y-5" onSubmit={handleLogin}>
+          {/* Correo */}
+          <div>
+            <label className="block text-gray-200 mb-2 text-sm font-medium">
+              Correo Electrónico
+            </label>
+            <input
+              type="email"
+              value={correo}
+              onChange={(e) => setCorreo(e.target.value)}
+              placeholder="correo@ejemplo.com"
+              required
+              disabled={cargando}
+              className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-3xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-yellow-400 transition disabled:opacity-50"
+            />
+          </div>
 
-        <p className="text-gray-300 mt-2">
-          Bienvenido nuevamente
-        </p>
+          {/* Contraseña */}
+          <div>
+            <label className="block text-gray-200 mb-2 text-sm font-medium">
+              Contraseña
+            </label>
+            <input
+              type="password"
+              value={contrasena}
+              onChange={(e) => setContrasena(e.target.value)}
+              placeholder="********"
+              required
+              disabled={cargando}
+              className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-3xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-yellow-400 transition disabled:opacity-50"
+            />
+          </div>
+
+          {/* Botón Login */}
+          <button
+            type="submit"
+            disabled={cargando}
+            className="w-full py-3 rounded-3xl font-semibold text-black bg-yellow-400 hover:bg-yellow-300 disabled:opacity-50 transition shadow-lg cursor-pointer"
+          >
+            {cargando ? 'Procesando...' : 'Iniciar Sesión'}
+          </button>
+
+          {/* Botón Registro */}
+          <button
+            type="button"
+            onClick={handleRegistro}
+            disabled={cargando}
+            className="w-full py-3 rounded-3xl font-semibold border border-yellow-400 text-yellow-400 hover:bg-yellow-400 hover:text-black disabled:opacity-50 transition cursor-pointer"
+          >
+            Registrarse
+          </button>
+        </form>
+
+        {mensaje.texto && (
+          <p className={`text-center mt-5 text-sm font-medium ${mensaje.esError ? 'text-red-300' : 'text-green-300'}`}>
+            {mensaje.texto}
+          </p>
+        )}
       </div>
-
-      <form className="space-y-5">
-
-        {/* Correo */}
-        <div>
-          <label className="block text-gray-200 mb-2">
-            Correo Electrónico
-          </label>
-
-          <input
-            type="email"
-            value={correo}
-            onChange={(e) => setCorreo(e.target.value)}
-            placeholder="correo@ejemplo.com"
-            required
-            className="
-              w-full
-              px-4
-              py-3
-              bg-white/10
-              border border-white/20
-              rounded-xl
-              text-white
-              placeholder-gray-400
-              focus:outline-none
-              focus:ring-2
-              focus:ring-yellow-400
-            "
-          />
-        </div>
-
-        {/* Contraseña */}
-        <div>
-          <label className="block text-gray-200 mb-2">
-            Contraseña
-          </label>
-
-          <input
-            type="password"
-            value={contrasena}
-            onChange={(e) => setContrasena(e.target.value)}
-            placeholder="********"
-            required
-            className="
-              w-full
-              px-4
-              py-3
-              bg-white/10
-              border border-white/20
-              rounded-xl
-              text-white
-              placeholder-gray-400
-              focus:outline-none
-              focus:ring-2
-              focus:ring-yellow-400
-            "
-          />
-        </div>
-
-        {/* Botón Login */}
-        <button
-          onClick={handleLogin}
-          className="
-            w-full
-            py-3
-            rounded-xl
-            font-semibold
-            text-black
-            bg-yellow-400
-            hover:bg-yellow-300
-            transition
-            shadow-lg
-          "
-        >
-          Iniciar Sesión
-        </button>
-
-        {/* Botón Registro */}
-        <button
-          onClick={handleRegistro}
-          className="
-            w-full
-            py-3
-            rounded-xl
-            font-semibold
-            border
-            border-yellow-400
-            text-yellow-400
-            hover:bg-yellow-400
-            hover:text-black
-            transition
-          "
-        >
-          Registrarse
-        </button>
-
-      </form>
-
-      {mensaje && (
-        <p className="text-center text-red-300 mt-5">
-          {mensaje}
-        </p>
-      )}
-
     </div>
-
-  </div>
-);
+  );
 }
 
 export default Login;
