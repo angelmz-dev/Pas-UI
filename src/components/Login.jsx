@@ -1,18 +1,11 @@
 import { useState } from 'react';
 import { loginUsuario, registrarUsuario } from '../services/authService';
 
-function Login({ onLogin, setToken }) {
+function Login({ onLogin }) {
   const [correo, setCorreo] = useState('');
   const [contrasena, setContrasena] = useState('');
   const [mensaje, setMensaje] = useState({ texto: '', esError: false });
   const [cargando, setCargando] = useState(false);
-
-  // Unifica el envío del token según la prop que pase App.jsx
-  const despacharToken = (token) => {
-    if (typeof onLogin === 'function') onLogin(token);
-    if (typeof setToken === 'function') setToken(token);
-    localStorage.setItem('token', token);
-  };
 
   const handleRegistro = async (e) => {
     e.preventDefault();
@@ -24,12 +17,15 @@ function Login({ onLogin, setToken }) {
     setMensaje({ texto: '', esError: false });
 
     try {
-      await registrarUsuario({ correo, contrasena });
-      setMensaje({ texto: '¡Registro exitoso! Ahora inicia sesión.', esError: false });
+      const data = await registrarUsuario({ correo, contrasena });
+      setMensaje({
+        texto: data?.mensaje || '¡Registro exitoso! Ahora inicia sesión.',
+        esError: false,
+      });
     } catch (error) {
-      setMensaje({ 
-        texto: error.message || 'Error al registrar el usuario.', 
-        esError: true 
+      setMensaje({
+        texto: error.message || 'Error al registrar el usuario.',
+        esError: true,
       });
     } finally {
       setCargando(false);
@@ -48,14 +44,19 @@ function Login({ onLogin, setToken }) {
     try {
       const data = await loginUsuario({ correo, contrasena });
       if (data && data.token) {
-        despacharToken(data.token);
+        onLogin({
+          token: data.token,
+          correo: data.correo || correo,
+          rol: data.rol || '',
+          mensaje: data.mensaje || '',
+        });
       } else {
-        setMensaje({ texto: 'Credenciales inválidas.', esError: true });
+        setMensaje({ texto: data?.mensaje || 'Credenciales inválidas.', esError: true });
       }
     } catch (error) {
-      setMensaje({ 
-        texto: error.message || 'Error de conexión con el servidor.', 
-        esError: true 
+      setMensaje({
+        texto: error.message || 'Error de conexión con el servidor.',
+        esError: true,
       });
     } finally {
       setCargando(false);
@@ -63,7 +64,7 @@ function Login({ onLogin, setToken }) {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-amber-900 via-amber-700 to-black overflow-hidden relative">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-amber-900 via-amber-700 to-black overflow-hidden relative px-4">
       {/* Decoraciones de fondo */}
       <div className="absolute w-72 h-72 bg-yellow-400/20 rounded-full blur-3xl top-10 left-10 pointer-events-none"></div>
       <div className="absolute w-72 h-72 bg-orange-400/20 rounded-full blur-3xl bottom-10 right-10 pointer-events-none"></div>
@@ -73,11 +74,11 @@ function Login({ onLogin, setToken }) {
         {/* Logo */}
         <div className="text-center mb-8">
           <div className="text-5xl mb-3">🍰</div>
-          <h1 className="text-3xl font-bold text-white tracking-wide">DeliciasAny</h1>
+          <h1 className="text-3xl font-bold text-white tracking-wide">Delicias de Any</h1>
           <p className="text-gray-300 mt-2 text-sm">Bienvenido nuevamente</p>
         </div>
 
-        <form className="space-y-5" onSubmit={(e) => e.preventDefault()}>
+        <form className="space-y-5" onSubmit={handleLogin}>
           {/* Correo */}
           <div>
             <label className="block text-gray-200 mb-2 text-sm font-medium">
@@ -112,8 +113,7 @@ function Login({ onLogin, setToken }) {
 
           {/* Botón Login */}
           <button
-            type="button"
-            onClick={handleLogin}
+            type="submit"
             disabled={cargando}
             className="w-full py-3 rounded-3xl font-semibold text-black bg-yellow-400 hover:bg-yellow-300 disabled:opacity-50 transition shadow-lg cursor-pointer"
           >
