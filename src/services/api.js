@@ -1,8 +1,53 @@
 import axios from 'axios';
 
+export const AUTH_UNAUTHORIZED_EVENT = 'auth:unauthorized';
+
+const extraerMensajeError = (data, statusText) => {
+  if (typeof data === 'string' && data.trim()) {
+    return data.trim();
+  }
+
+  if (data && typeof data === 'object') {
+    const mensajeDirecto =
+      data.mensaje ||
+      data.message ||
+      data.Message ||
+      data.error ||
+      data.Error ||
+      data.detail ||
+      data.detalle;
+
+    if (typeof mensajeDirecto === 'string' && mensajeDirecto.trim()) {
+      return mensajeDirecto.trim();
+    }
+
+    if (data.errors && typeof data.errors === 'object') {
+      const mensajesValidacion = Object.values(data.errors)
+        .flat()
+        .filter((msg) => typeof msg === 'string' && msg.trim());
+
+      if (mensajesValidacion.length > 0) {
+        return mensajesValidacion.join(' ');
+      }
+    }
+
+    if (typeof data.title === 'string' && data.title.trim()) {
+      return data.title.trim();
+    }
+  }
+
+  return statusText || 'Ocurrió un error al procesar la solicitud.';
+};
+
+export const limpiarSesionAlmacenada = () => {
+  localStorage.removeItem('token');
+  localStorage.removeItem('rol');
+  localStorage.removeItem('correo');
+};
+
 // 1. Inyección limpia de la URL de entorno
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5246/api',
+  baseURL: import.meta.env.VITE_API_URL || 'https://localhost:7061/api',
   headers: {
     'Content-Type': 'application/json',
   },
@@ -26,15 +71,23 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response) {
-      // Manejo de expiración de sesión (JWT inválido/expirado)
-      if (error.response.status === 401) {
-        localStorage.removeItem('token');
-        // Opcional: redirigir a login si no estamos ya allí
-        // window.location.href = '/login';
+      const { status, data, statusText } = error.response;
+      const requestUrl = (error.config?.url || '').toLowerCase();
+      const esAuthPublico =
+        requestUrl.includes('/usuarios/login') ||
+        requestUrl.includes('/usuarios/registrar');
+      const tieneSesionActiva = Boolean(localStorage.getItem('token'));
+
+      // Manejo de expiración de sesión solo fuera de login/registro y con sesión activa
+      if (status === 401 && !esAuthPublico && tieneSesionActiva) {
+        limpiarSesionAlmacenada();
+        window.dispatchEvent(new Event(AUTH_UNAUTHORIZED_EVENT));
       }
-      const mensaje = error.response.data?.message || error.response.statusText;
+
+      const mensaje = extraerMensajeError(data, statusText);
       return Promise.reject(new Error(mensaje));
     }
+
     return Promise.reject(new Error('Error de conexión con el servidor.'));
   }
 );
