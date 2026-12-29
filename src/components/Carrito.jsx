@@ -3,6 +3,8 @@ import { pagarVenta } from '../services/ventaService';
 
 function Carrito({
   carrito,
+  estaAutenticado,
+  onIrLogin,
   onIncrementar,
   onDecrementar,
   onQuitar,
@@ -59,8 +61,14 @@ function Carrito({
     onQuitar(id);
   };
 
+  const handleIrALoginParaPagar = () => {
+    if (procesandoPago) return;
+    limpiarFeedback();
+    onIrLogin();
+  };
+
   const handlePagar = async () => {
-    if (procesandoPago || carrito.length === 0) return;
+    if (procesandoPago || carrito.length === 0 || !estaAutenticado) return;
 
     try {
       setProcesandoPago(true);
@@ -243,21 +251,36 @@ function Carrito({
               </span>
             </div>
 
-            <button
-              type="button"
-              onClick={handlePagar}
-              disabled={procesandoPago || carrito.length === 0}
-              className="w-full py-3 px-4 rounded-xl font-semibold text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-60 disabled:cursor-not-allowed transition shadow-sm flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {procesandoPago ? (
-                <>
-                  <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                  <span>Procesando pago...</span>
-                </>
-              ) : (
-                <span>Pagar Ahora</span>
-              )}
-            </button>
+            {estaAutenticado ? (
+              <button
+                type="button"
+                onClick={handlePagar}
+                disabled={procesandoPago || carrito.length === 0}
+                className="w-full py-3 px-4 rounded-xl font-semibold text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-60 disabled:cursor-not-allowed transition shadow-xs flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {procesandoPago ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                    <span>Procesando pago...</span>
+                  </>
+                ) : (
+                  <span>Pagar Ahora</span>
+                )}
+              </button>
+            ) : (
+              <div className="space-y-3">
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed">
+                  Inicia sesión para completar tu compra. Conservaremos todos los productos de tu carrito al regresar.
+                </div>
+                <button
+                  type="button"
+                  onClick={handleIrALoginParaPagar}
+                  className="w-full py-3 px-4 rounded-xl font-semibold text-white bg-slate-900 hover:bg-slate-800 transition shadow-xs cursor-pointer"
+                >
+                  Iniciar sesión para pagar
+                </button>
+              </div>
+            )}
           </div>
         )}
       </aside>
