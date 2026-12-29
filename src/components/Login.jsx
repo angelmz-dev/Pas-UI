@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { loginUsuario, registrarUsuario } from '../services/authService';
 
-function Login({ onLogin }) {
+function Login({ onLogin, onVolverCatalogo }) {
   const [correo, setCorreo] = useState('');
   const [contrasena, setContrasena] = useState('');
   const [mensaje, setMensaje] = useState({ texto: '', esError: false });
@@ -64,18 +64,32 @@ function Login({ onLogin }) {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-amber-900 via-amber-700 to-black overflow-hidden relative px-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-amber-900 via-amber-700 to-black overflow-hidden relative px-4 py-8">
       {/* Decoraciones de fondo */}
       <div className="absolute w-72 h-72 bg-yellow-400/20 rounded-full blur-3xl top-10 left-10 pointer-events-none"></div>
       <div className="absolute w-72 h-72 bg-orange-400/20 rounded-full blur-3xl bottom-10 right-10 pointer-events-none"></div>
 
       {/* Tarjeta flotante */}
       <div className="relative w-full max-w-md p-8 rounded-3xl backdrop-blur-lg bg-white/10 border border-white/20 shadow-2xl">
+        {onVolverCatalogo && (
+          <button
+            type="button"
+            onClick={onVolverCatalogo}
+            disabled={cargando}
+            className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-amber-200 hover:text-white disabled:opacity-50 transition cursor-pointer"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
+            </svg>
+            <span>Volver al catálogo</span>
+          </button>
+        )}
+
         {/* Logo */}
         <div className="text-center mb-8">
           <div className="text-5xl mb-3">🍰</div>
           <h1 className="text-3xl font-bold text-white tracking-wide">Delicias de Any</h1>
-          <p className="text-gray-300 mt-2 text-sm">Bienvenido nuevamente</p>
+          <p className="text-gray-300 mt-2 text-sm">Inicia sesión para completar tus pedidos</p>
         </div>
 
         <form className="space-y-5" onSubmit={handleLogin}>
