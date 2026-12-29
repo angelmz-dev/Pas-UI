@@ -85,7 +85,9 @@ api.interceptors.response.use(
       }
 
       const mensaje = extraerMensajeError(data, statusText);
-      return Promise.reject(new Error(mensaje));
+      const apiError = new Error(mensaje);
+      apiError.status = status;
+      return Promise.reject(apiError);
     }
 
     return Promise.reject(new Error('Error de conexión con el servidor.'));
