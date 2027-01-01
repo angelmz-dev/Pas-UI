@@ -81,7 +81,7 @@ function TarjetaPostre({ item, onAgregar }) {
           </span>
           <button
             type="button"
-            onClick={() => onAgregar({ id, nombre, precio })}
+            onClick={() => onAgregar({ id, nombre, precio, esPersonalizable })}
             className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-semibold text-xs rounded-lg transition shadow-xs cursor-pointer"
           >
             Agregar
@@ -111,12 +111,14 @@ export default function Menu({
   estaAutenticado,
   onIrLogin,
   onIrLoginDesdeCarrito,
+  onIrMisPedidos,
   onIrAdmin,
   onLogout,
   carrito,
   onAgregarAlCarrito,
   onIncrementarCarrito,
   onDecrementarCarrito,
+  onActualizarNotaCarrito,
   onQuitarDelCarrito,
   onVaciarCarrito,
   carritoAbiertoInicial = false,
@@ -177,6 +179,13 @@ export default function Menu({
     setCarritoAbierto(false);
     if (onConsumirCarritoInicial) {
       onConsumirCarritoInicial();
+    }
+  };
+
+  const handleVerMisPedidosDesdeCarrito = () => {
+    cerrarCarrito();
+    if (onIrMisPedidos) {
+      onIrMisPedidos();
     }
   };
 
@@ -248,9 +257,19 @@ export default function Menu({
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {estaAutenticado && usuario?.correo && (
-              <span className="text-sm font-medium text-slate-600 hidden lg:inline">
+              <span className="text-sm font-medium text-slate-600 hidden xl:inline">
                 Hola, {usuario.correo}
               </span>
+            )}
+
+            {estaAutenticado && (
+              <button
+                type="button"
+                onClick={onIrMisPedidos}
+                className="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer"
+              >
+                Mis Pedidos
+              </button>
             )}
 
             {esAdmin && (
@@ -459,8 +478,10 @@ export default function Menu({
           carrito={carrito}
           estaAutenticado={estaAutenticado}
           onIrLogin={onIrLoginDesdeCarrito}
+          onVerMisPedidos={handleVerMisPedidosDesdeCarrito}
           onIncrementar={onIncrementarCarrito}
           onDecrementar={onDecrementarCarrito}
+          onActualizarNota={onActualizarNotaCarrito}
           onQuitar={onQuitarDelCarrito}
           onVaciar={onVaciarCarrito}
           onClose={cerrarCarrito}
