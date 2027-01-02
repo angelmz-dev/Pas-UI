@@ -1,14 +1,16 @@
 import { useState } from 'react';
+import PedidosAdmin from './PedidosAdmin';
 import PostresAdmin from './PostresAdmin';
 import CategoriasAdmin from './CategoriasAdmin';
 
 const PESTANAS = [
+  { id: 'pedidos', etiqueta: 'Pedidos' },
   { id: 'postres', etiqueta: 'Postres' },
   { id: 'categorias', etiqueta: 'Categorías' },
 ];
 
 export default function AdminPanel({ usuario, onVolverTienda, onLogout }) {
-  const [pestanaActiva, setPestanaActiva] = useState('postres');
+  const [pestanaActiva, setPestanaActiva] = useState('pedidos');
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
@@ -59,14 +61,21 @@ export default function AdminPanel({ usuario, onVolverTienda, onLogout }) {
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6 border-b border-slate-200 pb-4">
           <div>
             <h1 className="text-2xl font-black text-slate-900">
-              Administración de Catálogo
+              {pestanaActiva === 'pedidos'
+                ? 'Agenda de Pedidos y Producción'
+                : 'Administración de Catálogo'}
             </h1>
             <p className="text-sm text-slate-500 mt-1">
-              Gestiona los postres, su disponibilidad y las categorías visibles en la tienda.
+              {pestanaActiva === 'pedidos'
+                ? 'Controla entregas programadas, estados de producción, anticipos y pedidos omnicanal.'
+                : 'Gestiona los postres, su disponibilidad y las categorías visibles en la tienda.'}
             </p>
           </div>
 
-          <nav className="inline-flex bg-white border border-slate-200 rounded-xl p-1 self-start sm:self-auto" aria-label="Secciones del panel administrativo">
+          <nav
+            className="inline-flex bg-white border border-slate-200 rounded-xl p-1 self-start sm:self-auto"
+            aria-label="Secciones del panel administrativo"
+          >
             {PESTANAS.map((pestana) => (
               <button
                 key={pestana.id}
@@ -85,7 +94,9 @@ export default function AdminPanel({ usuario, onVolverTienda, onLogout }) {
         </div>
 
         {/* Vista activa */}
-        {pestanaActiva === 'postres' ? <PostresAdmin /> : <CategoriasAdmin />}
+        {pestanaActiva === 'pedidos' && <PedidosAdmin />}
+        {pestanaActiva === 'postres' && <PostresAdmin />}
+        {pestanaActiva === 'categorias' && <CategoriasAdmin />}
       </main>
     </div>
   );

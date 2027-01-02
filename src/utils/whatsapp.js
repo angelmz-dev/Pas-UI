@@ -1,3 +1,5 @@
+import { formatearFechaHora, formatearMoneda } from './pedidos';
+
 const FALLBACK_WHATSAPP_PHONE = '5215512345678';
 
 /**
@@ -39,3 +41,19 @@ export const obtenerUrlCotizacionPostre = (nombrePostre) =>
   construirUrlWhatsApp(
     `¡Hola Delicias de Any! Me interesa cotizar el pastel "${nombrePostre}". ¿Podrían brindarme más información?`
   );
+
+/**
+ * Enlace de WhatsApp referente a un pedido específico para confirmar o coordinar anticipo.
+ * @param {{ id: number, fechaEntrega?: string, total?: number, saldoPendiente?: number }} pedido
+ * @returns {string}
+ */
+export const obtenerUrlWhatsAppPedido = (pedido) => {
+  const id = pedido?.id ?? '';
+  const fechaEntrega = formatearFechaHora(pedido?.fechaEntrega);
+  const total = formatearMoneda(pedido?.total ?? 0);
+  const saldo = formatearMoneda(pedido?.saldoPendiente ?? pedido?.total ?? 0);
+
+  return construirUrlWhatsApp(
+    `¡Hola Delicias de Any! Quisiera confirmar mi pedido #${id} con entrega el ${fechaEntrega}. Total: ${total}, saldo pendiente: ${saldo}. ¿Me comparten los datos para coordinar el anticipo?`
+  );
+};
